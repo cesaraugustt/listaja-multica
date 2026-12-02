@@ -6,13 +6,27 @@ export type Task = {
 
 export const STORAGE_KEY = 'listaja:tasks'
 
+function isTask(value: unknown): value is Task {
+  if (typeof value !== 'object' || value === null) return false
+  const task = value as Record<string, unknown>
+  return (
+    typeof task.id === 'string' &&
+    typeof task.title === 'string' &&
+    typeof task.done === 'boolean'
+  )
+}
+
 export function loadTasks(storage: Storage = localStorage): Task[] {
   try {
     const raw = storage.getItem(STORAGE_KEY)
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as Task[]) : []
-  } catch {
+    if (!Array.isArray(parsed) || !parsed.every(isTask)) {
+      throw new TypeError('as tarefas salvas não estão no formato esperado')
+    }
+    return parsed
+  } catch (error) {
+    console.error('ListaJá: não foi possível carregar as tarefas salvas; abrindo com a lista vazia.', error)
     return []
   }
 }
