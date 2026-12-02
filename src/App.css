@@ -65,6 +65,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
   padding: 12px 0;
   border-bottom: 1px solid var(--border);
 }
@@ -79,4 +81,79 @@
   border-radius: 999px;
   background: var(--accent-bg);
   color: var(--accent);
+}
+
+.task__check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.task__check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.task--done .task__title {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.task__actions {
+  display: flex;
+  gap: 6px;
+}
+
+.task__edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.task__edit input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-h);
+}
+
+.task__edit input[aria-invalid='true'] {
+  border-color: #d93025;
+}
+
+.task__edit button[type='submit'] {
+  padding: 8px 14px;
+  font: inherit;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+.task__secondary {
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.task__error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #d93025;
 }

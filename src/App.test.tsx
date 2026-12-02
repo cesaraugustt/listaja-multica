@@ -91,3 +91,171 @@ describe('ListaJá — adicionar e listar tarefas', () => {
     expect(screen.getByText('Nenhuma tarefa ainda.')).toBeInTheDocument()
   })
 })
+
+function seedTasks(...titles: string[]) {
+  localStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify(titles.map((title, i) => ({ id: `t${i}`, title, done: false }))),
+  )
+}
+
+function storedTasks() {
+  return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]') as Array<{
+    title: string
+    done: boolean
+  }>
+}
+
+describe('ListaJá — concluir, editar e remover tarefas', () => {
+  it('concluir tarefa: mostra a tarefa como concluída', async () => {
+    const user = userEvent.setup()
+
+    // Dado que existe a tarefa "Estudar Multica" pendente
+    seedTasks('Estudar Multica')
+    render(<App />)
+    expect(screen.getByRole('listitem')).toHaveTextContent('pendente')
+
+    // Quando eu marco a tarefa como concluída
+    await user.click(screen.getByRole('checkbox', { name: 'Concluir "Estudar Multica"' }))
+
+    // Então a lista mostra "Estudar Multica" como concluída
+    const item = screen.getByRole('listitem')
+    expect(item).toHaveTextContent('Estudar Multica')
+    expect(item).toHaveTextContent('concluída')
+    expect(screen.getByRole('checkbox', { name: 'Concluir "Estudar Multica"' })).toBeChecked()
+    expect(storedTasks()).toEqual([expect.objectContaining({ done: true })])
+  })
+
+  it('concluir tarefa: desmarcar volta a tarefa para pendente', async () => {
+    const user = userEvent.setup()
+    seedTasks('Estudar Multica')
+    render(<App />)
+
+    const checkbox = screen.getByRole('checkbox', { name: 'Concluir "Estudar Multica"' })
+    await user.click(checkbox)
+    await user.click(checkbox)
+
+    expect(screen.getByRole('listitem')).toHaveTextContent('pendente')
+    expect(storedTasks()).toEqual([expect.objectContaining({ done: false })])
+  })
+
+  it('editar tarefa: mostra o novo título no lugar do antigo', async () => {
+    const user = userEvent.setup()
+
+    // Dado que existe a tarefa "Estudar Multica"
+    seedTasks('Estudar Multica')
+    render(<App />)
+
+    // Quando eu edito o título para "Estudar Multica CLI" e confirmo
+    await user.click(screen.getByRole('button', { name: 'Editar "Estudar Multica"' }))
+    const input = screen.getByRole('textbox', { name: 'Editar título de "Estudar Multica"' })
+    expect(input).toHaveValue('Estudar Multica')
+    await user.clear(input)
+    await user.type(input, 'Estudar Multica CLI{Enter}')
+
+    // Então a lista mostra "Estudar Multica CLI" no lugar de "Estudar Multica"
+    const items = screen.getAllByRole('listitem')
+    expect(items).toHaveLength(1)
+    expect(items[0]).toHaveTextContent('Estudar Multica CLI')
+    expect(items[0]).toHaveTextContent('pendente')
+    expect(storedTasks()).toEqual([expect.objectContaining({ title: 'Estudar Multica CLI' })])
+  })
+
+  it('editar tarefa: também salva pelo botão Salvar', async () => {
+    const user = userEvent.setup()
+    seedTasks('Estudar Multica')
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Editar "Estudar Multica"' }))
+    const input = screen.getByRole('textbox', { name: 'Editar título de "Estudar Multica"' })
+    await user.clear(input)
+    await user.type(input, 'Revisar PR')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(screen.getByRole('listitem')).toHaveTextContent('Revisar PR')
+  })
+
+  it('editar tarefa: título vazio mostra erro e mantém o título original', async () => {
+    const user = userEvent.setup()
+    seedTasks('Estudar Multica')
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Editar "Estudar Multica"' }))
+    const input = screen.getByRole('textbox', { name: 'Editar título de "Estudar Multica"' })
+    await user.clear(input)
+    await user.type(input, '   {Enter}')
+
+    expect(screen.getByRole('alert')).toHaveTextContent(EMPTY_TITLE_ERROR)
+    expect(storedTasks()).toEqual([expect.objectContaining({ title: 'Estudar Multica' })])
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.getByRole('listitem')).toHaveTextContent('Estudar Multica')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('editar tarefa: Esc cancela a edição sem alterar o título', async () => {
+    const user = userEvent.setup()
+    seedTasks('Estudar Multica')
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Editar "Estudar Multica"' }))
+    const input = screen.getByRole('textbox', { name: 'Editar título de "Estudar Multica"' })
+    await user.type(input, ' rascunho{Escape}')
+
+    expect(screen.queryByRole('textbox', { name: /Editar título/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('listitem')).toHaveTextContent('Estudar Multica')
+    expect(screen.getByRole('listitem')).not.toHaveTextContent('rascunho')
+  })
+
+  it('remover tarefa: a lista mostra apenas as outras tarefas', async () => {
+    const user = userEvent.setup()
+
+    // Dado que existem as tarefas "Estudar Multica" e "Revisar PR"
+    seedTasks('Estudar Multica', 'Revisar PR')
+    render(<App />)
+
+    // Quando eu removo a tarefa "Estudar Multica"
+    await user.click(screen.getByRole('button', { name: 'Remover "Estudar Multica"' }))
+
+    // Então a lista mostra apenas "Revisar PR"
+    const items = screen.getAllByRole('listitem')
+    expect(items).toHaveLength(1)
+    expect(items[0]).toHaveTextContent('Revisar PR')
+    expect(storedTasks()).toEqual([expect.objectContaining({ title: 'Revisar PR' })])
+  })
+
+  it('remover a última tarefa mostra a lista vazia', async () => {
+    const user = userEvent.setup()
+    seedTasks('Estudar Multica')
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Remover "Estudar Multica"' }))
+
+    expect(screen.getByText('Nenhuma tarefa ainda.')).toBeInTheDocument()
+    expect(storedTasks()).toEqual([])
+  })
+
+  it('manter conclusão, edição e remoção ao recarregar', async () => {
+    const user = userEvent.setup()
+    seedTasks('Estudar Multica', 'Revisar PR', 'Apagar')
+    const first = render(<App />)
+
+    await user.click(screen.getByRole('checkbox', { name: 'Concluir "Estudar Multica"' }))
+    await user.click(screen.getByRole('button', { name: 'Editar "Revisar PR"' }))
+    await user.type(
+      screen.getByRole('textbox', { name: 'Editar título de "Revisar PR"' }),
+      ' #2{Enter}',
+    )
+    await user.click(screen.getByRole('button', { name: 'Remover "Apagar"' }))
+
+    first.unmount()
+    render(<App />)
+
+    const items = screen.getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('Estudar Multica')
+    expect(items[0]).toHaveTextContent('concluída')
+    expect(items[1]).toHaveTextContent('Revisar PR #2')
+    expect(items[1]).toHaveTextContent('pendente')
+  })
+})
