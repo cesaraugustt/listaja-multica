@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import App, { EMPTY_TITLE_ERROR } from './App'
 import { STORAGE_KEY } from './tasks'
 
@@ -84,12 +84,6 @@ describe('ListaJá — adicionar e listar tarefas', () => {
     expect(item).toHaveTextContent('pendente')
   })
 
-  it('ignora dados corrompidos no armazenamento', () => {
-    localStorage.setItem(STORAGE_KEY, '{não é json')
-    render(<App />)
-
-    expect(screen.getByText('Nenhuma tarefa ainda.')).toBeInTheDocument()
-  })
 })
 
 function seedTasks(...titles: string[]) {
@@ -257,5 +251,57 @@ describe('ListaJá — concluir, editar e remover tarefas', () => {
     expect(items[0]).toHaveTextContent('concluída')
     expect(items[1]).toHaveTextContent('Revisar PR #2')
     expect(items[1]).toHaveTextContent('pendente')
+  })
+})
+
+describe('ListaJá — dados inválidos no armazenamento', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['JSON malformado', '{não é json'],
+    ['JSON que não é lista', '{"id":"t0","title":"Estudar Multica","done":false}'],
+    ['lista com item nulo', '[null]'],
+    ['lista com item fora do formato', '[{"id":"t0","title":42,"done":"sim"}]'],
+    ['lista com item válido e item inválido', '[{"id":"t0","title":"Estudar Multica","done":false},1]'],
+  ])('%s: abre com a lista vazia e registra o erro no console', (_caso, raw) => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    // Dado que o localStorage tem um JSON inválido
+    localStorage.setItem(STORAGE_KEY, raw)
+
+    // Quando eu abro a aplicação
+    render(<App />)
+
+    // Então ela abre com a lista vazia
+    expect(screen.getByText('Nenhuma tarefa ainda.')).toBeInTheDocument()
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+
+    // E o erro é registrado no console
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining('ListaJá'),
+      expect.anything(),
+    )
+  })
+
+  it('continua funcionando depois de abrir com dados inválidos', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const user = userEvent.setup()
+    localStorage.setItem(STORAGE_KEY, '[null]')
+    render(<App />)
+
+    await user.type(getInput(), 'Estudar Multica{Enter}')
+
+    expect(screen.getByRole('listitem')).toHaveTextContent('Estudar Multica')
+    expect(storedTasks()).toEqual([expect.objectContaining({ title: 'Estudar Multica' })])
+  })
+
+  it('armazenamento vazio não registra erro', () => {
+    const consoleError = vi.spyOn(console, 'error')
+    render(<App />)
+
+    expect(screen.getByText('Nenhuma tarefa ainda.')).toBeInTheDocument()
+    expect(consoleError).not.toHaveBeenCalled()
   })
 })
