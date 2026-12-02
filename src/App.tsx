@@ -1,5 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { createTask, loadTasks, saveTasks, type Task } from './tasks'
+import {
+  createTask,
+  loadTasks,
+  removeTask,
+  renameTask,
+  saveTasks,
+  toggleTask,
+  type Task,
+} from './tasks'
 import './App.css'
 
 export const EMPTY_TITLE_ERROR = 'Digite um título para a tarefa.'
@@ -58,16 +66,121 @@ function App() {
       ) : (
         <ul className="task-list" aria-label="Tarefas">
           {tasks.map((task) => (
-            <li key={task.id} className="task">
-              <span className="task__title">{task.title}</span>
-              <span className="task__status">
-                {task.done ? 'concluída' : 'pendente'}
-              </span>
-            </li>
+            <TaskItem
+              key={task.id}
+              task={task}
+              onToggle={() => setTasks((current) => toggleTask(current, task.id))}
+              onRename={(newTitle) =>
+                setTasks((current) => renameTask(current, task.id, newTitle))
+              }
+              onRemove={() => setTasks((current) => removeTask(current, task.id))}
+            />
           ))}
         </ul>
       )}
     </main>
+  )
+}
+
+type TaskItemProps = {
+  task: Task
+  onToggle: () => void
+  onRename: (title: string) => void
+  onRemove: () => void
+}
+
+function TaskItem({ task, onToggle, onRename, onRemove }: TaskItemProps) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(task.title)
+  const [error, setError] = useState('')
+  const errorId = `edit-error-${task.id}`
+
+  function startEditing() {
+    setDraft(task.title)
+    setError('')
+    setEditing(true)
+  }
+
+  function cancelEditing() {
+    setEditing(false)
+    setError('')
+  }
+
+  function handleSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const trimmed = draft.trim()
+    if (!trimmed) {
+      setError(EMPTY_TITLE_ERROR)
+      return
+    }
+    onRename(trimmed)
+    setEditing(false)
+  }
+
+  if (editing) {
+    return (
+      <li className="task task--editing">
+        <form className="task__edit" onSubmit={handleSave} noValidate>
+          <input
+            type="text"
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.target.value)
+              if (error) setError('')
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') cancelEditing()
+            }}
+            aria-label={`Editar título de "${task.title}"`}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            autoFocus
+          />
+          <button type="submit">Salvar</button>
+          <button type="button" className="task__secondary" onClick={cancelEditing}>
+            Cancelar
+          </button>
+          {error && (
+            <p id={errorId} className="task__error" role="alert">
+              {error}
+            </p>
+          )}
+        </form>
+      </li>
+    )
+  }
+
+  return (
+    <li className={task.done ? 'task task--done' : 'task'}>
+      <label className="task__check">
+        <input
+          type="checkbox"
+          checked={task.done}
+          onChange={onToggle}
+          aria-label={`Concluir "${task.title}"`}
+        />
+        <span className="task__title">{task.title}</span>
+      </label>
+      <span className="task__status">{task.done ? 'concluída' : 'pendente'}</span>
+      <div className="task__actions">
+        <button
+          type="button"
+          className="task__secondary"
+          onClick={startEditing}
+          aria-label={`Editar "${task.title}"`}
+        >
+          Editar
+        </button>
+        <button
+          type="button"
+          className="task__secondary"
+          onClick={onRemove}
+          aria-label={`Remover "${task.title}"`}
+        >
+          Remover
+        </button>
+      </div>
+    </li>
   )
 }
 

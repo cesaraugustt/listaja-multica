@@ -24,3 +24,15 @@ export function saveTasks(tasks: Task[], storage: Storage = localStorage): void 
 export function createTask(title: string): Task {
   return { id: crypto.randomUUID(), title, done: false }
 }
+
+export function toggleTask(tasks: Task[], id: string): Task[] {
+  return tasks.map((task) => (task.id === id ? { ...task, done: !task.done } : task))
+}
+
+export function renameTask(tasks: Task[], id: string, title: string): Task[] {
+  return tasks.map((task) => (task.id === id ? { ...task, title } : task))
+}
+
+export function removeTask(tasks: Task[], id: string): Task[] {
+  return tasks.filter((task) => task.id !== id)
+}
